@@ -277,6 +277,8 @@ export default function (pi: ExtensionAPI) {
 		name: "feedback_open",
 		label: "Open Feedback Review",
 		description: "Open the last completed assistant message, or a specified Markdown file, in the user's review editor. Call only when the user explicitly asks to review it as feedback. Saves stage a diff placeholder; they do not send feedback until the user submits it.",
+		// A preceding write in the same assistant message must finish before this checks the file.
+		executionMode: "sequential",
 		parameters: Type.Object({ file: Type.Optional(Type.String({ description: "Markdown file path; omit for the last completed assistant message" })) }),
 		async execute(_toolCallId, params, _signal, _onUpdate, ctx) {
 			const result = openReview(ctx, params.file, false, true);
