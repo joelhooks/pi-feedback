@@ -26,7 +26,7 @@ Then reload Pi:
 
 ### `/feedback`
 
-Opens the last completed assistant message in a new Zed window.
+Opens the last completed assistant message in a new Zed window. You can also ask the agent to “open that as feedback”; it uses the `feedback_open` tool to open the last completed assistant message. The tool accepts an optional Markdown file path. It never sends feedback automatically: saving stages the same `[Review feedback]` placeholder for you to submit or discard.
 
 When you save changes, Pi stages a placeholder in the input box:
 

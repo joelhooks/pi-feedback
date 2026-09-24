@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 # pi-feedback
 
-Use `/feedback` when the assistant produced a long message and the user wants to review or annotate it outside Pi before continuing.
+Use `/feedback` when the assistant produced a long message and the user wants to review or annotate it outside Pi before continuing. When the user asks the agent to open a response or Markdown file as feedback, call `feedback_open` (with an optional `file` path); do not invoke it without an explicit request.
 
 Workflow:
 
@@ -20,6 +20,7 @@ Workflow:
 Commands:
 
 - `/feedback` opens the last assistant message for review.
+- `feedback_open` is the agent-callable equivalent; it stages feedback on save, never sends it automatically.
 - `/feedback-file <path.md>` reviews an existing Markdown file.
 - `/feedback-file --send <path.md>` sends the diff immediately on save.
 - `/feedback-file --list` lists active watchers.

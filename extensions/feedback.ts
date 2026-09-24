@@ -3,8 +3,8 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import type { ExtensionAPI, ExtensionCommandContext, SessionEntry } from "@mariozechner/pi-coding-agent";
-import type { AssistantMessage } from "@mariozechner/pi-ai";
+import type { ExtensionAPI, ExtensionContext, SessionEntry } from "@mariozechner/pi-coding-agent";
+import { Type, type AssistantMessage } from "@mariozechner/pi-ai";
 
 type ReviewSession = {
 	id: string;
@@ -54,14 +54,17 @@ function getText(message: AssistantMessage): string {
 		.trim();
 }
 
-function getLastAssistantText(branch: SessionEntry[]): string | undefined {
+function getLastAssistantText(branch: SessionEntry[], skipIncomplete = false): string | undefined {
 	for (let i = branch.length - 1; i >= 0; i--) {
 		const entry = branch[i];
 		if (entry.type !== "message") continue;
 		const message = entry.message;
 		if (message.role !== "assistant") continue;
 		const assistant = message as AssistantMessage;
-		if (assistant.stopReason !== "stop") return undefined;
+		if (assistant.stopReason !== "stop") {
+			if (skipIncomplete) continue;
+			return undefined;
+		}
 		const text = getText(assistant);
 		return text || undefined;
 	}
@@ -214,33 +217,21 @@ function parseArgs(args: string): { file?: string; list: boolean; send: boolean 
 	return { list, send, file };
 }
 
-export default function (pi: ExtensionAPI) {
-	const reviewHandler = async (args: string, ctx: ExtensionCommandContext) => {
-		const parsed = parseArgs(args);
+type ReviewOpenResult = { message: string; type: "info" | "warning" | "error" };
 
-		if (parsed.list) {
-			const active = [...sessions.values()]
-				.map((session) => `${session.id}: ${session.label}`)
-				.join("\n");
-			ctx.ui.notify(active || "No active feedback review sessions", "info");
-			return;
-		}
+export default function (pi: ExtensionAPI) {
+	const openReview = (ctx: ExtensionContext, file: string | undefined, send: boolean, skipIncomplete = false): ReviewOpenResult => {
+		if (!ctx.hasUI) return { message: "Feedback review needs an interactive Pi session", type: "error" };
 
 		let filePath: string;
 		let isTemp = false;
 
-		if (parsed.file) {
-			filePath = resolveFilePath(parsed.file, ctx.cwd);
-			if (!fs.existsSync(filePath)) {
-				ctx.ui.notify(`Markdown file not found: ${filePath}`, "error");
-				return;
-			}
+		if (file) {
+			filePath = resolveFilePath(file, ctx.cwd);
+			if (!fs.existsSync(filePath)) return { message: `Markdown file not found: ${filePath}`, type: "error" };
 		} else {
-			const text = getLastAssistantText(ctx.sessionManager.getBranch());
-			if (!text) {
-				ctx.ui.notify("Usage: /feedback, /feedback-file <path.md>, or run after a completed assistant message", "warning");
-				return;
-			}
+			const text = getLastAssistantText(ctx.sessionManager.getBranch(), skipIncomplete);
+			if (!text) return { message: "No completed assistant message to review", type: "warning" };
 			filePath = path.join(os.tmpdir(), `pi-feedback-${Date.now()}.md`);
 			fs.writeFileSync(filePath, `${text}\n`, "utf8");
 			isTemp = true;
@@ -257,19 +248,41 @@ export default function (pi: ExtensionAPI) {
 			baseline,
 			lastSeen: baseline,
 			isTemp,
-			mode: parsed.send ? "send" : "placeholder",
+			mode: send ? "send" : "placeholder",
 			setEditorText: (text: string) => ctx.ui.setEditorText(text),
 			notify: (message, type = "info") => ctx.ui.notify(message, type),
 		});
 
 		openInReviewApp(filePath);
-		ctx.ui.notify(
-			parsed.send
+		return {
+			message: send
 				? `Watching ${label}; save in ${APP_NAME} to send a diff back to the agent`
 				: `Watching ${label}; save in ${APP_NAME} to place ${PLACEHOLDER} in the input box`,
-			"info",
-		);
+			type: "info",
+		};
 	};
+
+	const reviewHandler = async (args: string, ctx: ExtensionContext) => {
+		const parsed = parseArgs(args);
+		if (parsed.list) {
+			const active = [...sessions.values()].map((session) => `${session.id}: ${session.label}`).join("\n");
+			ctx.ui.notify(active || "No active feedback review sessions", "info");
+			return;
+		}
+		const result = openReview(ctx, parsed.file, parsed.send);
+		ctx.ui.notify(result.message, result.type);
+	};
+
+	pi.registerTool({
+		name: "feedback_open",
+		label: "Open Feedback Review",
+		description: "Open the last completed assistant message, or a specified Markdown file, in the user's review editor. Call only when the user explicitly asks to review it as feedback. Saves stage a diff placeholder; they do not send feedback until the user submits it.",
+		parameters: Type.Object({ file: Type.Optional(Type.String({ description: "Markdown file path; omit for the last completed assistant message" })) }),
+		async execute(_toolCallId, params, _signal, _onUpdate, ctx) {
+			const result = openReview(ctx, params.file, false, true);
+			return { content: [{ type: "text", text: result.message }], details: { opened: result.type === "info" } };
+		},
+	});
 
 	pi.registerCommand("feedback", {
 		description: `Open the last assistant response in ${APP_NAME}; on save, inject ${PLACEHOLDER} into the input box`,
