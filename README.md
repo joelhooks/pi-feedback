@@ -56,20 +56,20 @@ Stops feedback watchers. Defaults to all.
 
 ### Review app
 
-Defaults to Zed if installed, otherwise Zed Preview. It looks for the app in `/Applications` and `~/Applications` and uses its bundled CLI:
+Defaults to Zed if installed, otherwise Zed Preview. It looks for the app in `/Applications` and `~/Applications` and opens a separate window through macOS:
 
 ```bash
-zed -n <file.md>
+open -n -a "Zed" <file.md>
 ```
 
-This opens a fresh workspace window without adding the file to your current one. To choose explicitly or use another macOS app:
+This avoids a Zed CLI hang on hosts where the CLI cannot connect to the desktop session. To choose explicitly or use another macOS app:
 
 ```bash
 PI_FEEDBACK_APP="Zed Preview"
 # or PI_FEEDBACK_APP="Markdown Pro"
 ```
 
-Other apps (or Zed without a bundled CLI at those locations) open with `open -a`.
+Other apps open with `open -a` (without `-n`).
 
 ### Feedback template
 

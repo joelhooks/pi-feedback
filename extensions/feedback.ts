@@ -29,8 +29,8 @@ type PendingFeedback = {
 const APP_NAME = process.env.PI_FEEDBACK_APP || defaultReviewApp();
 
 function defaultReviewApp(): string {
-	if (findZedCli("Zed")) return "Zed";
-	if (findZedCli("Zed Preview")) return "Zed Preview";
+	if (hasZedApp("Zed")) return "Zed";
+	if (hasZedApp("Zed Preview")) return "Zed Preview";
 	return "Zed";
 }
 const PLACEHOLDER = "[Review feedback]";
@@ -193,19 +193,19 @@ function stopWatching(id: string, removeTemp = true): boolean {
 	return true;
 }
 
-function findZedCli(appName: string): string | undefined {
-	for (const appsDir of ["/Applications", path.join(os.homedir(), "Applications")]) {
-		const cli = path.join(appsDir, `${appName}.app`, "Contents", "MacOS", "cli");
-		if (fs.existsSync(cli)) return cli;
-	}
-	return undefined;
+function hasZedApp(appName: string): boolean {
+	return ["/Applications", path.join(os.homedir(), "Applications")].some((appsDir) =>
+		fs.existsSync(path.join(appsDir, `${appName}.app`)),
+	);
 }
 
 function openInReviewApp(filePath: string) {
-	const cli = (APP_NAME === "Zed" || APP_NAME === "Zed Preview") && findZedCli(APP_NAME);
-	const child = cli
-		? spawn(cli, ["--new", filePath], { detached: true, stdio: "ignore" })
-		: spawn("open", ["-a", APP_NAME, filePath], { detached: true, stdio: "ignore" });
+	// Zed's CLI can hang while connecting to a desktop session; macOS can launch the app directly.
+	const newWindow = APP_NAME === "Zed" || APP_NAME === "Zed Preview";
+	const child = spawn("open", [...(newWindow ? ["-n"] : []), "-a", APP_NAME, filePath], {
+		detached: true,
+		stdio: "ignore",
+	});
 	child.unref();
 }
 
