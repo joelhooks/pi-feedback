@@ -1,6 +1,6 @@
 # pi-feedback
 
-Review long Pi assistant messages in Cursor, edit/annotate them like a civilized mammal, then send the saved diff back to the model as feedback.
+Review long Pi assistant messages in Zed, edit/annotate them like a civilized mammal, then send the saved diff back to the model as feedback.
 
 ## Install
 
@@ -26,7 +26,7 @@ Then reload Pi:
 
 ### `/feedback`
 
-Opens the last completed assistant message in a new Cursor window.
+Opens the last completed assistant message in a new Zed window.
 
 When you save changes, Pi stages a placeholder in the input box:
 
@@ -56,31 +56,20 @@ Stops feedback watchers. Defaults to all.
 
 ### Review app
 
-Defaults to Cursor:
+Defaults to Zed if installed, otherwise Zed Preview. It looks for the app in `/Applications` and `~/Applications` and uses its bundled CLI:
 
 ```bash
-PI_FEEDBACK_APP="Cursor"
+zed -n <file.md>
 ```
 
-Use another macOS app:
+This opens a fresh workspace window without adding the file to your current one. To choose explicitly or use another macOS app:
 
 ```bash
-PI_FEEDBACK_APP="Markdown Pro"
+PI_FEEDBACK_APP="Zed Preview"
+# or PI_FEEDBACK_APP="Markdown Pro"
 ```
 
-When `PI_FEEDBACK_APP=Cursor`, the extension uses the Cursor CLI if available:
-
-```bash
-cursor --new-window <file.md>
-```
-
-That opens a standalone window without adding the file to your current workspace, while keeping your normal Cursor settings and extensions.
-
-Override the Cursor CLI command:
-
-```bash
-PI_FEEDBACK_CURSOR_CLI="cursor"
-```
+Other apps (or Zed without a bundled CLI at those locations) open with `open -a`.
 
 ### Feedback template
 

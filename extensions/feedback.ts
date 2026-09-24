@@ -26,7 +26,13 @@ type PendingFeedback = {
 	filePath: string;
 };
 
-const APP_NAME = process.env.PI_FEEDBACK_APP || "Cursor";
+const APP_NAME = process.env.PI_FEEDBACK_APP || defaultReviewApp();
+
+function defaultReviewApp(): string {
+	if (findZedCli("Zed")) return "Zed";
+	if (findZedCli("Zed Preview")) return "Zed Preview";
+	return "Zed";
+}
 const PLACEHOLDER = "[Review feedback]";
 const TEMPLATE_PATH =
 	process.env.PI_FEEDBACK_TEMPLATE || path.join(os.homedir(), ".pi", "agent", "feedback-template.md");
@@ -184,28 +190,19 @@ function stopWatching(id: string, removeTemp = true): boolean {
 	return true;
 }
 
-function commandExists(command: string): boolean {
-	return spawnSync("/bin/zsh", ["-lc", `command -v ${command}`], { stdio: "ignore" }).status === 0;
+function findZedCli(appName: string): string | undefined {
+	for (const appsDir of ["/Applications", path.join(os.homedir(), "Applications")]) {
+		const cli = path.join(appsDir, `${appName}.app`, "Contents", "MacOS", "cli");
+		if (fs.existsSync(cli)) return cli;
+	}
+	return undefined;
 }
 
 function openInReviewApp(filePath: string) {
-	const cursorCli = process.env.PI_FEEDBACK_CURSOR_CLI || "cursor";
-
-	if (APP_NAME.toLowerCase() === "cursor" && commandExists(cursorCli)) {
-		// Hermit crab mode: a new Cursor window, no current workspace pollution,
-		// but still using Joel's normal Cursor user settings/extensions.
-		const child = spawn(cursorCli, ["--new-window", filePath], {
-			detached: true,
-			stdio: "ignore",
-		});
-		child.unref();
-		return;
-	}
-
-	const child = spawn("open", ["-a", APP_NAME, filePath], {
-		detached: true,
-		stdio: "ignore",
-	});
+	const cli = (APP_NAME === "Zed" || APP_NAME === "Zed Preview") && findZedCli(APP_NAME);
+	const child = cli
+		? spawn(cli, ["--new", filePath], { detached: true, stdio: "ignore" })
+		: spawn("open", ["-a", APP_NAME, filePath], { detached: true, stdio: "ignore" });
 	child.unref();
 }
 

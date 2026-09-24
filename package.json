@@ -1,7 +1,7 @@
 {
   "name": "@joelhooks/pi-feedback",
   "version": "0.1.0",
-  "description": "Pi extension for reviewing long assistant messages in Cursor or another editor, then sending saved diffs back as feedback.",
+  "description": "Pi extension for reviewing long assistant messages in Zed or another editor, then sending saved diffs back as feedback.",
   "type": "module",
   "license": "MIT",
   "author": "Joel Hooks <joel@joelhooks.com>",
@@ -18,7 +18,7 @@
     "pi-extension",
     "pi",
     "feedback",
-    "cursor",
+    "zed",
     "markdown",
     "llm"
   ],
